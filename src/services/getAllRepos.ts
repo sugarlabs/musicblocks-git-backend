@@ -4,7 +4,7 @@ import { PUBLIC_PROJECT_COLUMNS } from './projectColumns';
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (match) => `\\${match}`);
 
-export const getAllRepositories = async (pagination: Pagination, sort: string = 'createdAt', topic?: string) => {
+export const getAllRepositories = async (pagination: Pagination, sort: string = 'updatedAt', topic?: string) => {
   try {
     const { page, limit, offset } = pagination;
     
@@ -19,8 +19,8 @@ export const getAllRepositories = async (pagination: Pagination, sort: string = 
     }
     
     // Validate sort to prevent SQL injection
-    const allowedSorts = ['createdAt', 'likes', 'downloads', 'projectName'];
-    const orderBy = allowedSorts.includes(sort) ? sort : 'createdAt';
+    const allowedSorts = ['updatedAt', 'createdAt', 'likes', 'downloads', 'projectName'];
+    const orderBy = allowedSorts.includes(sort) ? sort : 'updatedAt';
     const direction = orderBy === 'projectName' ? 'ASC' : 'DESC';
     
     query += ` ORDER BY ${orderBy} ${direction} LIMIT ? OFFSET ?`;
