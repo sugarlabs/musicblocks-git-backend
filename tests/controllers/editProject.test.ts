@@ -3,6 +3,10 @@ import { Request, Response } from 'express';
 import { handleEditProject } from '../../src/controllers/editProject';
 
 jest.mock('../../src/services/updateRepo');
+jest.mock('../../src/utils/db', () => ({
+  __esModule: true,
+  default: { prepare: () => ({ run: () => undefined }) },
+}));
 
 import { updateProjectDataFile } from '../../src/services/updateRepo';
 
@@ -13,6 +17,15 @@ describe('handleEditProject', () => {
   let mockResponse: Partial<Response>;
   let mockStatus: jest.MockedFunction<Response['status']>;
   let mockJson: jest.MockedFunction<Response['json']>;
+
+  // verifyOwner normally sets res.locals.repoName to the repo whose key it
+  // checked. These tests stand in for it with the name the client sent.
+  // Pass a value (even undefined) to override the verified name.
+  const runEdit = (...override: [unknown?]) => {
+    const verifiedRepoName = override.length ? override[0] : mockRequest.body?.repoName;
+    (mockResponse as Response).locals = { repoName: verifiedRepoName } as Response['locals'];
+    return handleEditProject(mockRequest as Request, mockResponse as Response);
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -38,7 +51,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'my-project',
@@ -70,7 +83,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'complex-project',
@@ -90,7 +103,7 @@ describe('handleEditProject', () => {
 //         }
 //       };
 
-//       await handleEditProject(mockRequest as Request, mockResponse as Response);
+//       await runEdit();
 
 //       expect(mockStatus).toHaveBeenCalledWith(300);
 //       expect(mockJson).toHaveBeenCalledWith({ message: 'Commit message is required' });
@@ -106,7 +119,7 @@ describe('handleEditProject', () => {
 //         }
 //       };
 
-//       await handleEditProject(mockRequest as Request, mockResponse as Response);
+//       await runEdit();
 
 //       expect(mockStatus).toHaveBeenCalledWith(300);
 //       expect(mockJson).toHaveBeenCalledWith({ message: 'Commit message is required' });
@@ -122,7 +135,7 @@ describe('handleEditProject', () => {
 //         }
 //       };
 
-//       await handleEditProject(mockRequest as Request, mockResponse as Response);
+//       await runEdit();
 
 //     //   expect(mockStatus).toHaveBeenCalledWith(300);
 //       expect(mockJson).toHaveBeenCalledWith({ message: 'Commit message is required' });
@@ -138,13 +151,60 @@ describe('handleEditProject', () => {
 //         }
 //       };
 
-//       await handleEditProject(mockRequest as Request, mockResponse as Response);
+//       await runEdit();
 
 //       expect(mockStatus).toHaveBeenCalledWith(300);
 //       expect(mockJson).toHaveBeenCalledWith({ message: 'Commit message is required' });
 //       expect(mockUpdateProjectDataFile).not.toHaveBeenCalled();
 //     });
 //   });
+
+  describe('ownership binding', () => {
+    it('writes to the repo verifyOwner verified, not to the name in the body', async () => {
+      mockRequest = {
+        body: {
+          repoName: '1584361992611043',
+          projectData: 'EVIL',
+          commitMessage: 'x'
+        }
+      };
+
+      await runEdit('attacker-own-repo');
+
+      expect(mockUpdateProjectDataFile).toHaveBeenCalledTimes(1);
+      expect(mockUpdateProjectDataFile).toHaveBeenCalledWith('attacker-own-repo', 'EVIL', 'x');
+      expect(mockStatus).toHaveBeenCalledWith(200);
+    });
+
+    it('does not resolve an all-digit name to a migrated project', async () => {
+      mockRequest = {
+        body: {
+          repoName: '1584361992611043',
+          projectData: { notes: ['C'] },
+          commitMessage: 'x'
+        }
+      };
+
+      await runEdit();
+
+      expect(mockUpdateProjectDataFile).toHaveBeenCalledWith('1584361992611043', { notes: ['C'] }, 'x');
+    });
+
+    it('refuses to write when ownership was not verified', async () => {
+      mockRequest = {
+        body: {
+          repoName: 'my-project',
+          projectData: { notes: ['C'] },
+          commitMessage: 'x'
+        }
+      };
+
+      await runEdit(undefined);
+
+      expect(mockStatus).toHaveBeenCalledWith(403);
+      expect(mockUpdateProjectDataFile).not.toHaveBeenCalled();
+    });
+  });
 
   describe('error handling', () => {
     it('should return 500 when updateProjectDataFile throws an error', async () => {
@@ -159,7 +219,7 @@ describe('handleEditProject', () => {
       const error = new Error('GitHub API error');
       mockUpdateProjectDataFile.mockRejectedValue(error);
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockStatus).toHaveBeenCalledWith(500);
       expect(mockJson).toHaveBeenCalledWith({ error: 'Failed to update project' });
@@ -177,7 +237,7 @@ describe('handleEditProject', () => {
       const networkError = new Error('Network timeout');
       mockUpdateProjectDataFile.mockRejectedValue(networkError);
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockStatus).toHaveBeenCalledWith(500);
       expect(mockJson).toHaveBeenCalledWith({ error: 'Failed to update project' });
@@ -194,7 +254,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'empty-project',
@@ -215,7 +275,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'long-commit-project',
@@ -234,7 +294,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'my-project@#$%^&*()',
@@ -255,7 +315,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'string-project',
@@ -274,7 +334,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'numeric-project',
@@ -293,7 +353,7 @@ describe('handleEditProject', () => {
         }
       };
 
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockUpdateProjectDataFile).toHaveBeenCalledWith(
         'array-project',
