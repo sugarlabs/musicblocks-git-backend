@@ -1,4 +1,3 @@
-import { resolveRepoName } from "../utils/resolveRepoName";
 import { Request, Response } from "express";
 import { updateProjectDataFile } from "../services/updateRepo";
 import db from "../utils/db";
@@ -8,10 +7,13 @@ import db from "../utils/db";
  *
  * Updates the projectData.json file inside a project's GitHub repository.
  * Requires verifyOwner middleware to have already confirmed the caller's key.
+ * Writes only to `res.locals.repoName`, the repo verifyOwner checked the key
+ * against. The handler never resolves a name of its own (e.g. a planetId),
+ * so the repo written to is always the repo whose key was verified.
  * Also updates `updatedAt` in SQLite so the browse/sort index stays in sync.
  *
  * Body:
- *   repoName     {string} - repository name in the org
+ *   repoName     {string} - exact repository name in the org (no planetId)
  *   projectData  {object} - new project data to write
  *   commitMessage {string} - git commit message (required)
  *
@@ -21,16 +23,18 @@ import db from "../utils/db";
  *   500  { error }    - GitHub API or other server error
  */
 export const handleEditProject = async (req: Request, res: Response) => {
-    const { repoName: rawRepoName, projectData, commitMessage  } = req.body;
-    const repoName = resolveRepoName(rawRepoName);
+    const { projectData, commitMessage } = req.body;
+    const repoName = res.locals.repoName;
 
     if (!commitMessage) {
         res.status(400).json({ message: "commitMessage is required" });
         return;
     }
 
+    // Fail closed: without a verified name (e.g. the route lost verifyOwner)
+    // there is no repo this request is allowed to write to.
     if (!repoName || typeof repoName !== 'string') {
-        res.status(400).json({ message: "repoName is required" });
+        res.status(403).json({ message: "Project ownership not verified" });
         return;
     }
 

@@ -52,7 +52,13 @@ export const handleCreateProject = async (req: Request, res: Response) => {
     const key = generateKey();
     const hashedKey = hashKey(key);
     const metadata = createMetaData(hashedKey, theme, projectName, creatorName);
-    const sanitisedName = repoName.trim().replace(/[^a-zA-Z0-9._-]/g, '-');
+    let sanitisedName = repoName.trim().replace(/[^a-zA-Z0-9._-]/g, '-');
+    // All-digit names are reserved for legacy planetIds (resolveRepoName maps
+    // them to migrated projects on read routes). Prefix them so a new repo can
+    // never share a name with a planetId. Clients use the returned `repository`.
+    if (/^\d+$/.test(sanitisedName)) {
+        sanitisedName = `project-${sanitisedName}`;
+    }
     const now = new Date().toISOString();
     const rawThumbnail = typeof thumbnail === 'string' ? thumbnail : ProjectImage;
     const thumbnailDataUrl = typeof rawThumbnail === 'string' && /^data:image\/png;base64,/.test(rawThumbnail)
