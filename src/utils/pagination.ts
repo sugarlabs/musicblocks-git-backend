@@ -14,7 +14,7 @@ const parsePositiveInteger = (value: unknown, fallback: number): number => {
     }
 
     const parsed = Number(value);
-    if (!Number.isInteger(parsed) || parsed < 1) {
+    if (!Number.isSafeInteger(parsed) || parsed < 1) {
         return fallback;
     }
 
