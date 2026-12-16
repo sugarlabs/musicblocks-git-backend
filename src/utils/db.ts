@@ -56,6 +56,8 @@ const initializeIndexes = () => {
     db.exec(`
         CREATE INDEX IF NOT EXISTS idx_projects_visible_created_at
             ON projects(visible, createdAt DESC);
+        CREATE INDEX IF NOT EXISTS idx_projects_visible_updated_at
+            ON projects(visible, updatedAt DESC, repoName ASC);
         CREATE INDEX IF NOT EXISTS idx_projects_visible_likes
             ON projects(visible, likes DESC);
         CREATE INDEX IF NOT EXISTS idx_projects_visible_downloads

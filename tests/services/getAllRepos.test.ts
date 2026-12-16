@@ -54,6 +54,16 @@ describe("getAllRepositories", () => {
     expect(repoNames(result)).toEqual(expected);
   });
 
+  it("should break equal updatedAt timestamps by repoName across pages", async () => {
+    mockDb.exec("UPDATE projects SET updatedAt = '2024-04-01' WHERE visible = 1");
+
+    const first = await getAllRepositories({ page: 1, limit: 2, offset: 0 });
+    const second = await getAllRepositories({ page: 2, limit: 2, offset: 2 });
+
+    expect(repoNames(first)).toEqual(['middle', 'newer-created']);
+    expect(repoNames(second)).toEqual(['older-edited']);
+  });
+
   it("should sort before paginating and retain topic and visibility filters", async () => {
     const first = await getAllRepositories({ page: 1, limit: 1, offset: 0 }, 'updatedAt', 'music');
     const second = await getAllRepositories({ page: 2, limit: 1, offset: 1 }, 'updatedAt', 'music');

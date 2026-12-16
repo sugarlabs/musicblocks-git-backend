@@ -23,7 +23,7 @@ export const getAllRepositories = async (pagination: Pagination, sort: string = 
     const orderBy = allowedSorts.includes(sort) ? sort : 'updatedAt';
     const direction = orderBy === 'projectName' ? 'ASC' : 'DESC';
     
-    query += ` ORDER BY ${orderBy} ${direction} LIMIT ? OFFSET ?`;
+    query += ` ORDER BY ${orderBy} ${direction}, repoName ASC LIMIT ? OFFSET ?`;
     
     const projects = db.prepare(query).all(...params, limit, offset);
     const totalCount = db.prepare(countQuery).get(...params) as { total: number };

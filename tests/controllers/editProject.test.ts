@@ -1,7 +1,15 @@
 import { jest } from '@jest/globals';
+import Database from 'better-sqlite3';
 import { Request, Response } from 'express';
 import { handleEditProject } from '../../src/controllers/editProject';
+import { getAllRepositories } from '../../src/services/getAllRepos';
+import { PUBLIC_PROJECT_COLUMNS } from '../../src/services/projectColumns';
 
+let mockDb: Database.Database;
+jest.mock('../../src/utils/db', () => ({
+  __esModule: true,
+  get default() { return mockDb; },
+}));
 jest.mock('../../src/services/updateRepo');
 
 import { updateProjectDataFile } from '../../src/services/updateRepo';
@@ -16,6 +24,10 @@ describe('handleEditProject', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockDb = new Database(':memory:');
+    mockDb.exec(`CREATE TABLE projects (${PUBLIC_PROJECT_COLUMNS});
+      INSERT INTO projects (repoName, updatedAt, visible) VALUES
+        ('my-project', '2024-01-01', 1), ('newer-project', '2024-02-01', 1);`);
     
     mockStatus = jest.fn().mockReturnThis() as jest.MockedFunction<Response['status']>;
     mockJson = jest.fn().mockReturnThis() as jest.MockedFunction<Response['json']>;
@@ -28,7 +40,29 @@ describe('handleEditProject', () => {
     mockUpdateProjectDataFile.mockResolvedValue(undefined);
   });
 
+  afterEach(() => {
+    mockDb.close();
+    jest.useRealTimers();
+  });
+
   describe('successful project editing', () => {
+    it('should refresh updatedAt and move an older project to the top of Recent', async () => {
+      const now = new Date('2024-03-01T12:00:00.000Z');
+      jest.useFakeTimers().setSystemTime(now);
+      const pagination = { page: 1, limit: 1, offset: 0 };
+      const before = await getAllRepositories(pagination);
+      expect(before.data[0]).toMatchObject({ repoName: 'newer-project' });
+
+      mockRequest = {
+        body: { repoName: 'my-project', projectData: { notes: ['C'] }, commitMessage: 'Add note' }
+      };
+      await handleEditProject(mockRequest as Request, mockResponse as Response);
+
+      expect(mockStatus).toHaveBeenCalledWith(200);
+      const after = await getAllRepositories(pagination);
+      expect(after.data[0]).toMatchObject({ repoName: 'my-project', updatedAt: now.toISOString() });
+    });
+
     it('should update a project with valid input', async () => {
       mockRequest = {
         body: {
@@ -161,6 +195,8 @@ describe('handleEditProject', () => {
 
       await handleEditProject(mockRequest as Request, mockResponse as Response);
 
+      expect(mockDb.prepare('SELECT updatedAt FROM projects WHERE repoName = ?').get('my-project'))
+        .toEqual({ updatedAt: '2024-01-01' });
       expect(mockStatus).toHaveBeenCalledWith(500);
       expect(mockJson).toHaveBeenCalledWith({ error: 'Failed to update project' });
     });
