@@ -505,7 +505,8 @@ paths:
         **Sorting options:**
         | `sort` value  | Behaviour                  |
         |---------------|----------------------------|
-        | `createdAt`   | Newest first (default)     |
+        | `updatedAt`   | Most recently updated first (default) |
+        | `createdAt`   | Newest created first       |
         | `likes`       | Most liked first           |
         | `downloads`   | Most downloaded first      |
         | `projectName` | Alphabetical A → Z         |
@@ -519,8 +520,8 @@ paths:
           description: Column to sort by.
           schema:
             type: string
-            enum: [createdAt, likes, downloads, projectName]
-            default: createdAt
+            enum: [updatedAt, createdAt, likes, downloads, projectName]
+            default: updatedAt
         - name: topic
           in: query
           required: false

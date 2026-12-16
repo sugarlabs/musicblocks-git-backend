@@ -9,7 +9,7 @@ const getQueryString = (value: unknown): string | undefined => {
 export const handleGetProjects = async (req: Request, res: Response) => {
   try {
       const pagination = parsePagination(req.query.page, req.query.limit);
-      const sort = getQueryString(req.query.sort) || 'createdAt';
+      const sort = getQueryString(req.query.sort) || 'updatedAt';
       const topic = getQueryString(req.query.topic);
 
       const repositories = await getAllRepositories(pagination, sort, topic);
