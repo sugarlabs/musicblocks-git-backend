@@ -7,15 +7,15 @@ import { getAuthenticatedOctokit } from "../utils/octokit";
  */
 export const getCommitHistory = async (repoName: string) => {
     const octokit = await getAuthenticatedOctokit();
-    const response = await octokit.request(
+    return octokit.paginate(
         "GET /repos/{owner}/{repo}/commits",
         {
             owner: config.org,
             repo: repoName,
+            per_page: 100,
             headers: {
                 "X-GitHub-Api-Version": "2022-11-28",
             },
         }
     );
-    return response.data;
 };
