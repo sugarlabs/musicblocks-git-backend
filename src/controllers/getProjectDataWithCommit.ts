@@ -10,8 +10,8 @@ export const handleGetProjectDataWithCommit = async(req:Request,res:Response) =>
             res.status(400).json({message:"Pass a valid reponame"});
             return;
         }
-        const result = await getProjectDataAtCommit(repoName,sha);
-        res.status(200).json(result.projectData);
+        const projectData = await getProjectDataAtCommit(repoName,sha);
+        res.status(200).json(projectData);
 
     }catch(error){
         console.log(error);
