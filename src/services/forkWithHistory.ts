@@ -30,7 +30,9 @@ export const forkWithHistory = async (
     // ── Step 1: Clone the source repo (public, no auth needed) ────────────────
     const publicSourceUrl = `https://github.com/${config.org}/${originalRepo}.git`;
     const git = simpleGit();
-    await git.clone(publicSourceUrl, tempDir, ["--depth", "1"]);
+    // Full clone: the history is what this fork is for, and GitHub rejects
+    // pushes from a shallow clone ("shallow update not allowed").
+    await git.clone(publicSourceUrl, tempDir);
 
     const repoGit = simpleGit(tempDir);
 
