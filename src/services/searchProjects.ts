@@ -3,14 +3,17 @@ import { Pagination } from '../utils/pagination';
 import { PUBLIC_PROJECT_COLUMNS } from './projectColumns';
 
 const buildFtsQuery = (queryStr: string): string => {
+    // Keep punctuation and combining marks: FTS5 splits a quoted term the same way it
+    // splits the indexed text, so "don't" only matches if the apostrophe is still there.
+    // Inside the quotes only a double quote (doubled) or a null character has a meaning.
     const terms = queryStr
+        .replace(/\0/g, ' ')
         .trim()
         .split(/\s+/)
-        .map((term) => term.replace(/"/g, '""').replace(/[^\p{L}\p{N}_-]/gu, ''))
-        .filter(Boolean)
+        .filter((term) => /[\p{L}\p{N}]/u.test(term))
         .slice(0, 8);
 
-    return terms.map((term) => `"${term}"*`).join(' ');
+    return terms.map((term) => `"${term.replace(/"/g, '""')}"*`).join(' ');
 };
 
 const publicColumns = PUBLIC_PROJECT_COLUMNS
