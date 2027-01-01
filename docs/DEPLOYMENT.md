@@ -141,6 +141,9 @@ docker compose restart
 Config file: `nginx/git-planet.conf`
 Installed on the server at: `/etc/nginx/sites-available/git-planet`
 
+After changing this file, copy it to the installed path, run `sudo nginx -t`,
+and reload nginx. The Docker deployment workflow does not update the host nginx configuration.
+
 ```nginx
 server {
     listen 80;
