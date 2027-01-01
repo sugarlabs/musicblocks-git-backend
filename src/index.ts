@@ -6,6 +6,9 @@ import projectRouter from './routes/projectRoutes';
 import { setupSwagger } from './swagger';
 
 const app = express();
+if (process.env.TRUST_PROXY === '1') {
+    app.set('trust proxy', 1);
+}
 // PORT defaults to 5000 (standard for Express API servers).
 // The Music Blocks frontend runs on 3000; the API must be on a different port.
 // Override with PORT=<n> in .env for production.
