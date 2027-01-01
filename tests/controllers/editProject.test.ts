@@ -11,10 +11,6 @@ jest.mock('../../src/utils/db', () => ({
   get default() { return mockDb; },
 }));
 jest.mock('../../src/services/updateRepo');
-jest.mock('../../src/utils/db', () => ({
-  __esModule: true,
-  default: { prepare: () => ({ run: () => undefined }) },
-}));
 
 import { updateProjectDataFile } from '../../src/services/updateRepo';
 
@@ -69,7 +65,7 @@ describe('handleEditProject', () => {
       mockRequest = {
         body: { repoName: 'my-project', projectData: { notes: ['C'] }, commitMessage: 'Add note' }
       };
-      await handleEditProject(mockRequest as Request, mockResponse as Response);
+      await runEdit();
 
       expect(mockStatus).toHaveBeenCalledWith(200);
       const after = await getAllRepositories(pagination);
